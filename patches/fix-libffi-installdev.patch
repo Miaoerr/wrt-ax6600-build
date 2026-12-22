@@ -1,0 +1,21 @@
+--- a/wrt_core/modules/feed_fixes.sh
++++ b/wrt_core/modules/feed_fixes.sh
+@@ -55,6 +55,18 @@
+     if [ -d "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults" ]; then
+         find "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults/" -type f -name "99*.sh" -exec rm -f {} +
+     fi
++
++    # AX6600: libffi 3.4.7/3.8.3 installs fficonfig.h into $(PKG_INSTALL_DIR)/usr/include;
++    # the old Makefile still copies it from $(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*, which
++    # no longer exists. Point the copy at the installed header (openwrt/openwrt fix).
++    local libffi_mk
++    for libffi_mk in package/libs/libffi/Makefile feeds/packages/libs/libffi/Makefile; do
++        [ -f "$libffi_mk" ] || continue
++        if grep -qF '$(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h' "$libffi_mk"; then
++            sed -i 's|\$(PKG_BUILD_DIR)/\$(GNU_TARGET_NAME)\*/fficonfig.h|\$(PKG_INSTALL_DIR)/usr/include/fficonfig.h|' "$libffi_mk"
++            echo "libffi: fixed fficonfig.h install path in $libffi_mk"
++        fi
++    done
+ }
+ 
+ update_lucky() {

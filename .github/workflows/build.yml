@@ -97,7 +97,10 @@ jobs:
           cp -v config/common/wrt_core/deconfig/common/ours.config builder/wrt_core/deconfig/common/ours.config
           cp -v "config/$TARGET/wrt_core/compilecfg/jdcloud_ipq60xx_$TARGET.ini" "builder/wrt_core/compilecfg/jdcloud_ipq60xx_$TARGET.ini"
           cp -v "config/$TARGET/wrt_core/deconfig/jdcloud_ipq60xx_$TARGET.config" "builder/wrt_core/deconfig/jdcloud_ipq60xx_$TARGET.config"
-          git -C builder apply --verbose "$GITHUB_WORKSPACE/patches/keep-openclash-from-luci.patch"
+          for p in "$GITHUB_WORKSPACE"/patches/*.patch; do
+            echo "Applying $(basename "$p")"
+            git -C builder apply --verbose "$p"
+          done
       - name: Setup CI environment
         working-directory: builder
         run: sudo bash wrt_core/ci/setup_ci_environment.sh

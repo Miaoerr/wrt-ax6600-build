@@ -36,6 +36,13 @@ Only the `jdcloud_re-cs-02` (AX6600) profile is built.
   and the produced manifest — a missing OpenClash or a leftover forbidden
   package fails the build and blocks release.
 
+- `patches/fix-libffi-installdev.patch`: libffi 3.4.7/3.8.3 installs `fficonfig.h` into
+  `$(PKG_INSTALL_DIR)/usr/include`; the old OpenWrt Makefile still copies it from
+  `$(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h` (which no longer exists), making
+  `Build/InstallDev` fail with `fficonfig.h: No such file or directory`. The builder hook
+  redirects that copy to the installed header (same fix openwrt/openwrt applied when
+  moving libffi to the core repo).
+
 ## Automation
 
 - `workflow_dispatch`: `target=both|libwrt|immwrt` builds immediately.
