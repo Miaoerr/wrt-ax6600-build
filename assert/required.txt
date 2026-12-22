@@ -1,0 +1,14 @@
+# Packages that MUST be in .config (=y) and in the final manifest
+luci-app-openclash
+dnsmasq-full
+luci-compat
+luci-lua-runtime
+kmod-tun
+kmod-nft-tproxy
+kmod-inet-diag
+ruby
+ruby-yaml
+bash
+curl
+ip-full
+unzip

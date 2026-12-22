@@ -1,0 +1,18 @@
+{
+  "zq_repo": "ZqinKing/wrt_release",
+  "zq_commit": "2340a1b0ddc612ff289666a23802fcf4ddeaa7b4",
+  "targets": {
+    "libwrt": {
+      "model": "jdcloud_ipq60xx_libwrt",
+      "upstream_repo": "LiBwrt/openwrt-6.x",
+      "upstream_branch": "25.12-nss",
+      "expected_image": "libwrt-qualcommax-ipq60xx-jdcloud_re-cs-02-squashfs-sysupgrade.bin"
+    },
+    "immwrt": {
+      "model": "jdcloud_ipq60xx_immwrt",
+      "upstream_repo": "VIKINGYFY/immortalwrt",
+      "upstream_branch": "owrt",
+      "expected_image": "immortalwrt-qualcommax-ipq60xx-jdcloud_re-cs-02-squashfs-sysupgrade.bin"
+    }
+  }
+}

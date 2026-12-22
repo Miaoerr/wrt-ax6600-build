@@ -1,0 +1,11 @@
+--- a/wrt_core/modules/feed_fixes.sh
++++ b/wrt_core/modules/feed_fixes.sh
+@@ -6,7 +6,7 @@
+     local luci_packages=(
+         "luci-app-passwall" "luci-app-ddns-go" "luci-app-rclone" "luci-app-ssr-plus"
+         "luci-app-vssr" "luci-app-daed" "luci-app-dae" "luci-app-alist" "luci-app-homeproxy"
+-        "luci-app-haproxy-tcp" "luci-app-openclash" "luci-app-mihomo" "luci-app-appfilter"
++        "luci-app-haproxy-tcp" "luci-app-mihomo" "luci-app-appfilter"
+         "luci-app-msd_lite" "luci-app-unblockneteasemusic" "luci-app-adguardhome"
+         "luci-app-fwknopd"
+     )

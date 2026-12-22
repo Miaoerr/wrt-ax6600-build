@@ -1,0 +1,192 @@
+name: Build AX6600 firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target variant'
+        type: choice
+        default: both
+        options:
+          - both
+          - libwrt
+          - immwrt
+  schedule:
+    - cron: '0 19 * * *'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ax6600-build-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'auto' }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    outputs:
+      should: ${{ steps.decide.outputs.should }}
+      matrix: ${{ steps.decide.outputs.matrix }}
+      upstreams: ${{ steps.decide.outputs.upstreams }}
+      zq_commit: ${{ steps.decide.outputs.zq_commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide build
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TARGET: ${{ inputs.target }}
+        run: python3 scripts/gate.py
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.should == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.gate.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    env:
+      TARGET: ${{ matrix.target }}
+      ZQ_COMMIT: ${{ needs.gate.outputs.zq_commit }}
+      UPSTREAMS: ${{ needs.gate.outputs.upstreams }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve target metadata
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = json.load(open('builder.json'))
+          t = os.environ['TARGET']
+          m = cfg['targets'][t]
+          up = json.loads(os.environ['UPSTREAMS'])[t]
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f"MODEL={m['model']}\n")
+              f.write(f"UPSTREAM_SHA={up}\n")
+              f.write(f"EXPECTED_IMAGE={m['expected_image']}\n")
+          print('target:', t, 'model:', m['model'], 'upstream:', up)
+          PY
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}" || true
+          docker system prune -af || true
+          sudo -E apt-get autoremove --purge -y || true
+          sudo -E apt-get clean || true
+          df -hT
+      - name: Checkout pinned ZqinKing builder
+        run: |
+          set -e
+          git init builder
+          git -C builder remote add origin https://github.com/ZqinKing/wrt_release.git
+          if ! git -C builder fetch --depth 1 origin "$ZQ_COMMIT"; then
+            echo "shallow fetch by SHA failed; trying non-shallow fetch"
+            git -C builder fetch origin "$ZQ_COMMIT"
+          fi
+          git -C builder checkout --detach FETCH_HEAD
+          git -C builder log -1 --oneline
+      - name: Apply AX6600 overlay and patch
+        run: |
+          set -e
+          cp -v config/common/wrt_core/deconfig/common/ours.config builder/wrt_core/deconfig/common/ours.config
+          cp -v "config/$TARGET/wrt_core/compilecfg/jdcloud_ipq60xx_$TARGET.ini" "builder/wrt_core/compilecfg/jdcloud_ipq60xx_$TARGET.ini"
+          cp -v "config/$TARGET/wrt_core/deconfig/jdcloud_ipq60xx_$TARGET.config" "builder/wrt_core/deconfig/jdcloud_ipq60xx_$TARGET.config"
+          git -C builder apply --verbose "$GITHUB_WORKSPACE/patches/keep-openclash-from-luci.patch"
+      - name: Setup CI environment
+        working-directory: builder
+        run: sudo bash wrt_core/ci/setup_ci_environment.sh
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            builder/action_build/.ccache
+            builder/action_build/staging_dir/host
+            builder/action_build/staging_dir/toolchain-*
+          key: ax6600-${{ matrix.target }}-${{ needs.gate.outputs.zq_commit }}-${{ hashFiles('builder.json', 'config/**', 'patches/**') }}-${{ github.run_id }}
+          restore-keys: |
+            ax6600-${{ matrix.target }}-${{ needs.gate.outputs.zq_commit }}-
+            ax6600-${{ matrix.target }}-
+      - name: Pre-clone upstream
+        working-directory: builder
+        run: ./wrt_core/ci/pre_clone_action.sh "$MODEL"
+      - name: Build firmware
+        working-directory: builder
+        run: ./build.sh "$MODEL"
+      - name: Verify packages and artifacts
+        run: python3 scripts/verify.py "$TARGET" "$EXPECTED_IMAGE"
+      - name: Publish release
+        if: success()
+        run: |
+          set -e
+          VERSION="$(date -u +%Y%m%d-%H%M%S)"
+          TAG="ax6600-${TARGET}-${VERSION}"
+          TITLE="AX6600 ${TARGET} ${VERSION}"
+          SRC="$(python3 -c "import json,os;m=json.load(open('builder.json'))['targets'][os.environ['TARGET']];print(m['upstream_repo']+' '+m['upstream_branch'])")"
+          {
+            echo "AX6600 (JDCloud RE-CS-02) ${TARGET} firmware"
+            echo ""
+            echo "target=${TARGET}"
+            echo "upstream=${UPSTREAM_SHA}"
+            echo "zq=${ZQ_COMMIT}"
+            echo ""
+            echo "Builder: ZqinKing/wrt_release@${ZQ_COMMIT}"
+            echo "Source: ${SRC}"
+            echo "Image: ${EXPECTED_IMAGE}"
+            echo "Keeps luci-app-openclash; removes passwall/adguardhome/mosdns/smartdns/lucky/easytier/vlmcsd/wireguard/cups/cpufreq and passwall leftovers; only jdcloud_re-cs-02 profile."
+          } > "artifacts/${TARGET}/RELEASE_NOTES.txt"
+          gh release create "$TAG" artifacts/"${TARGET}"/* \
+            -R "$GITHUB_REPOSITORY" -t "$TITLE" -F "artifacts/${TARGET}/RELEASE_NOTES.txt"
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## AX6600 ${TARGET} (${MODEL})"
+            echo "- upstream: ${UPSTREAM_SHA}"
+            echo "- zq builder: ${ZQ_COMMIT}"
+            echo "- expected image: ${EXPECTED_IMAGE}"
+            echo "- job status: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  finalize_pin:
+    needs: [gate, build]
+    if: always() && needs.gate.outputs.should == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ github.token }}
+      - name: Bump builder pin if needed
+        env:
+          NEW_ZQ: ${{ needs.gate.outputs.zq_commit }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os
+          p = 'builder.json'
+          cfg = json.load(open(p))
+          new = os.environ['NEW_ZQ']
+          if cfg['zq_commit'] != new:
+              cfg['zq_commit'] = new
+              with open(p, 'w', newline='\n') as f:
+                  json.dump(cfg, f, indent=2)
+                  f.write('\n')
+              print('builder pin updated to', new)
+          else:
+              print('builder pin unchanged')
+          PY
+          if git diff --quiet -- builder.json; then
+            echo "no change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add builder.json
+          git commit -m "chore: bump ZqinKing builder pin to ${NEW_ZQ:0:12} [skip ci]"
+          git push
