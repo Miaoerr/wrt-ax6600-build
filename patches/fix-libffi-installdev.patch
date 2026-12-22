@@ -1,19 +1,23 @@
 --- a/wrt_core/modules/feed_fixes.sh
 +++ b/wrt_core/modules/feed_fixes.sh
-@@ -55,6 +55,18 @@
+@@ -55,6 +55,22 @@
      if [ -d "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults" ]; then
          find "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults/" -type f -name "99*.sh" -exec rm -f {} +
      fi
 +
-+    # AX6600: libffi 3.4.7/3.8.3 installs fficonfig.h into $(PKG_INSTALL_DIR)/usr/include;
-+    # the old Makefile still copies it from $(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*, which
-+    # no longer exists. Point the copy at the installed header (openwrt/openwrt fix).
-+    local libffi_mk
++    # AX6600: libffi 3.4.7/3.8.3 no longer produces
++    # $(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h and no longer installs
++    # fficonfig.h at all; the old Build/InstallDev block copying it must be
++    # removed (openwrt/openwrt removed it when moving libffi to the core repo).
++    local libffi_mk libffi_line libffi_start libffi_end
 +    for libffi_mk in package/libs/libffi/Makefile feeds/packages/libs/libffi/Makefile; do
 +        [ -f "$libffi_mk" ] || continue
-+        if grep -qF '$(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h' "$libffi_mk"; then
-+            sed -i 's|\$(PKG_BUILD_DIR)/\$(GNU_TARGET_NAME)\*/fficonfig.h|\$(PKG_INSTALL_DIR)/usr/include/fficonfig.h|' "$libffi_mk"
-+            echo "libffi: fixed fficonfig.h install path in $libffi_mk"
++        libffi_line=$(grep -nF '$(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h' "$libffi_mk" | head -n 1 | cut -d: -f1 || true)
++        if [ -n "$libffi_line" ]; then
++            libffi_start=$((libffi_line - 1))
++            libffi_end=$((libffi_line + 1))
++            sed -i "${libffi_start},${libffi_end}d" "$libffi_mk"
++            echo "libffi: dropped obsolete fficonfig.h copy from $libffi_mk"
 +        fi
 +    done
  }
