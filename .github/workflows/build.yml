@@ -19,7 +19,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ax6600-build-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'auto' }}
+  group: ax6600-build
   cancel-in-progress: false
 
 jobs:
