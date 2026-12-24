@@ -1,0 +1,17 @@
+--- a/wrt_core/modules/source_sync.sh
++++ b/wrt_core/modules/source_sync.sh
+@@ -211,6 +211,14 @@
+ \t\t\$(INSTALL_BIN) \$(PKG_BUILD_DIR)\/quickfile-aarch64_generic \$(1)\/usr\/bin\/quickfile; \\\
+ \tfi' "$makefile_path"
+     fi
++    # VIKINGYFY owrt moved rust to core (tools/rust + include/rust-package.mk);
++    # the packages feed master no longer has lang/rust/rust-package.mk.
++    # Point quickfile at the core include so immwrt builds (libwrt keeps the feed file).
++    local quickfile_makefile="$target_dir/quickfile/Makefile"
++    if [ -f "$quickfile_makefile" ] && [ ! -f "$BUILD_DIR/feeds/packages/lang/rust/rust-package.mk" ] && [ -f "$BUILD_DIR/include/rust-package.mk" ]; then
++        sed -i 's#$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk#$(TOPDIR)/include/rust-package.mk#' "$quickfile_makefile"
++        echo "quickfile: adjusted rust-package.mk include to core include"
++    fi
+ }
+ 
+ fix_miniupnpd() {
