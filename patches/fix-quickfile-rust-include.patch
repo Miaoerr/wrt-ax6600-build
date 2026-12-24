@@ -1,6 +1,6 @@
 --- a/wrt_core/modules/source_sync.sh
 +++ b/wrt_core/modules/source_sync.sh
-@@ -211,6 +211,16 @@
+@@ -211,6 +211,18 @@
  \t\t\$(INSTALL_BIN) \$(PKG_BUILD_DIR)\/quickfile-aarch64_generic \$(1)\/usr\/bin\/quickfile; \\\
  \tfi' "$makefile_path"
      fi
@@ -12,7 +12,9 @@
 +        sed -i 's#$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk#$(TOPDIR)/include/rust-package.mk#' "$quickfile_makefile"
 +        # Core include/rust-package.mk defaults to --offline; quickfile has no vendor dir.
 +        sed -i '/rust-package.mk/a CARGO_PKG_ARGS:=--locked' "$quickfile_makefile"
-+        echo "quickfile: adjusted rust include and cargo args"
++        # New core rust-values.mk exposes RUST_PKG_DEPENDS (adds libstd-rust when dynamic).
++        sed -i 's#$(RUST_ARCH_DEPENDS)#$(RUST_PKG_DEPENDS)#' "$quickfile_makefile"
++        echo "quickfile: adjusted rust include, cargo args and rust deps"
 +    fi
  }
  
