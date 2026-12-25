@@ -101,6 +101,9 @@ jobs:
             echo "Applying $(basename "$p")"
             git -C builder apply --verbose "$p"
           done
+          # ZqinKing c9596d2c netwiz patch targets an older upstream netwiz_dev;
+          # use the updated patch matching current huchd0/luci-app-netwiz master.
+          cp -v "$GITHUB_WORKSPACE/overrides/netwiz-no-proxy-wakeup.patch" builder/wrt_core/patches/netwiz-no-proxy-wakeup.patch
       - name: Setup CI environment
         working-directory: builder
         run: sudo bash wrt_core/ci/setup_ci_environment.sh
