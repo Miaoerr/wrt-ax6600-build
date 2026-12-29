@@ -104,6 +104,9 @@ jobs:
           # ZqinKing c9596d2c netwiz patch targets an older upstream netwiz_dev;
           # use the updated patch matching current huchd0/luci-app-netwiz master.
           cp -v "$GITHUB_WORKSPACE/overrides/netwiz-no-proxy-wakeup.patch" builder/wrt_core/patches/netwiz-no-proxy-wakeup.patch
+          # AX6600 ours.config disables passwall/smartdns; ZqinKing's passwall patches
+          # are irrelevant and drift with upstream luci-app-passwall. Skip them.
+          cp -v "$GITHUB_WORKSPACE/overrides/passwall_fixes.sh" builder/wrt_core/modules/passwall_fixes.sh
       - name: Setup CI environment
         working-directory: builder
         run: sudo bash wrt_core/ci/setup_ci_environment.sh
