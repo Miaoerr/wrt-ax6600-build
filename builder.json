@@ -1,6 +1,6 @@
 {
   "zq_repo": "ZqinKing/wrt_release",
-  "zq_commit": "c9596d2cdda5fa3f7d979886faee9c4697354cb4",
+  "zq_commit": "d06a0d1684aab6784610cf7c65c0dd85aaace20d",
   "targets": {
     "libwrt": {
       "model": "jdcloud_ipq60xx_libwrt",
